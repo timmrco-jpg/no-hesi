@@ -178,7 +178,7 @@ function renderSettings(){const s=S.set,why=GY.blocked();
  <h4>Conduite</h4>
  <label class="sl"><span>Adhérence</span><b>${Math.round((s.grip??1)*100)} %</b><input type="range" id="grip" min="0.8" max="1.2" step="0.05" value="${s.grip??1}"></label>
  <label class="sl"><span>Glisse en drift</span><b>${Math.round((s.slide??.5)*100)} %</b><input type="range" id="slide" min="0" max="1" step="0.05" value="${s.slide??.5}"></label>
- <p class="note">La voiture accroche et va où tu tournes. Pour drifter : frein à main en braquant, puis gaz pour tenir (plus de gaz = plus d'angle), lâche le gaz ou contre-braque pour raccrocher. Plus d'adhérence = virages plus serrés ; plus de glisse = drift plus large et plus facile à tenir.</p>
+ <p class="note">La voiture accroche et va où tu tournes. Pour drifter : un coup de frein à main en braquant fait décrocher l'arrière, puis reste sur le gaz. Volant au neutre = l'angle se tient ; vers l'intérieur = plus d'angle ; contre-braquer = moins, jusqu'à basculer de l'autre côté. Lâche le gaz pour raccrocher. Plus d'adhérence = virages plus serrés ; plus de glisse = drift plus large et plus facile à tenir.</p>
  <h4>Vue de départ</h4><div class="chips">${VIEWS.map((v,i)=>`<button class="chip2${s.view===i?' on':''}" data-v="${i}">${v}</button>`).join('')}</div>
  <h4>Graphismes</h4><div class="chips"><button class="chip2${s.gfx==='high'?' on':''}" data-s="hi">Haute qualité</button><button class="chip2${s.gfx==='low'?' on':''}" data-s="lo">Économie de batterie</button></div>
  <h4>Mode dev</h4><p class="note">Pour tester les caisses, les voitures et les préparations.</p>

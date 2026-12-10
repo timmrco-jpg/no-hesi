@@ -116,7 +116,7 @@ function runUpdate(dt){
 }
 function carVisual(dt,spd,brk){
  placeCar();
- PC.body.rotation.z=lerp(PC.body.rotation.z,clamp(P.ay*.0055,-.055,.055),Math.min(1,dt*8));PC.body.rotation.x=lerp(PC.body.rotation.x,clamp(P.ax*.0045,-.045,.045),Math.min(1,dt*6));
+ PC.body.rotation.z=lerp(PC.body.rotation.z,clamp(P.ay*.0007,-.014,.014),Math.min(1,dt*10));PC.body.rotation.x=lerp(PC.body.rotation.x,clamp(P.ax*.0012,-.012,.012),Math.min(1,dt*10));   // caisse ferme : très peu de roulis/tangage
  for(const h of PC.fw)h.rotation.y=-P.steer;const wr=PC.D.wr;
  PC.wheels.forEach(w=>{const rear=!PC.fw.includes(w.parent.parent);w.rotation.x-=(Math.sign(P.vx)*spd+(rear?P.wspin*25:0))*dt/wr*(K.h&&rear&&spd>2?0:1)});
  PC.brakeM.color.setScalar(brk?1.7:.6);PC.flame.visible=!!(R&&R.nitroOn);if(PC.flame.visible)PC.flame.scale.set(1,1,rnd(.7,1.3));
@@ -200,7 +200,7 @@ function camUpdate(dt){
   const fs=Math.sin(G.camYaw),fc=Math.cos(G.camYaw);
   if(v===0||v===1){const dist=v?10.2-sf:6.4-sf*.7,h=v?3.7-sf*.3:2.3-sf*.25,ahead=v?16:10;
    const tx=P.x-fs*dist,tz=P.z+fc*dist;if(G.mode==='crash')cam.position.lerp(V.set(tx,h+1,tz),Math.min(1,dt*1.5));else cam.position.set(tx,h,tz);
-   cam.lookAt(LK.set(P.x+fs*ahead,1,P.z-fc*ahead));if(G.mode==='run')cam.rotateZ(-clamp(P.ay*.0025,-.04,.04));
+   cam.lookAt(LK.set(P.x+fs*ahead,1,P.z-fc*ahead));
    cam.fov=lerp(cam.fov,(v?58:62)+sf*(v?16:20)+nit*8+G.kick*4,Math.min(1,dt*4))}
   else{const D=PC.D,e=v===3?PC.eye:CV.set(0,D.hood+.32,D.zc-.2);PC.body.localToWorld(V.copy(e));cam.position.copy(V);
    PC.body.localToWorld(LK.set(e.x*.7,e.y-(v===3?.28:.45),e.z-12));cam.lookAt(LK);cam.fov=lerp(cam.fov,(v===3?72:66)+sf*14+nit*6,Math.min(1,dt*4))}
