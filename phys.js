@@ -82,7 +82,7 @@ function physStep(P,inp,C,dt){
   const bt=-side*ang,kb=keep?(hb?5:3.2):3.6;
   const nb=beta+(bt-beta)*Math.min(1,dt*kb);
   // la trajectoire tourne vers l'intérieur : plus si on braque vers l'intérieur, moins si on contre-braque
-  const lat=muG*clamp(.42+.32*into+.12*gas-.3*counter,.12,.86)*(keep?1:.8);
+  const lat=muG*clamp(.85+.75*into+.2*gas-.6*counter,.2,1.8)*(keep?1:.8);
   const om=side*lat/Math.max(v,3);
   // vitesse : le moteur pousse (roues arrière qui patinent), la glisse freine
   const push=Math.min(Fd/m,muG*.9)*Math.cos(Math.abs(beta))*(C.fwd?.5:1);
@@ -102,26 +102,25 @@ function physStep(P,inp,C,dt){
   let acc=Fd/m;P.wspin=clamp((acc-tracMax)/(muG*.5),0,1)*(C.awd?.4:1);acc=Math.min(acc,tracMax+(acc-tracMax)*.25);
   let along=acc-(brk+eb+drag)*sb;
   if(hb)along-=g*.45*sb;                              // frein à main tout droit : ça freine
-  // cercle d'adhérence : ce qui sert à freiner/accélérer ne sert plus à tourner (un peu)
-  const used=clamp(Math.abs(along)/muG,0,.9),latCap=muG*Math.sqrt(1-used*used*.55);
-  // courbe voulue : le volant donne une fraction de la courbe max à cette vitesse
-  const vv=Math.max(v,.5),kMax=Math.min(Math.tan(LOCK)/wb,latCap*.92/(vv*vv));
-  const rWant=P.vx*P.stIn*kMax;
-  P.r+=(rWant-P.r)*Math.min(1,dt*9);
-  // pneus : force latérale pour suivre le cap (efface la glisse), plafonnée par l'adhérence
-  const need=P.r*P.vx-P.vy*14,alat=clamp(need,-latCap*1.05,latCap*1.05);
-  // tourner coûte de la vitesse
-  const scrub=Math.abs(alat)*(.1+.28*(alat/muG)**2)+g*.36*P.stIn*P.stIn*clamp(v/15,0,1);   // + les roues braquées frottent
+  // le volant fixe directement la vitesse de rotation : vive à toutes les vitesses (style arcade),
+  // un peu moins à très haute vitesse ; à basse vitesse, limitée par la géométrie (empattement, braquage)
+  const vv=Math.max(P.vx,0),rMax=Math.min(vv*Math.tan(LOCK)/wb,(1.35-.011*vv)*C.mu/1.02);
+  const rWant=P.stIn*rMax;
+  P.r+=(rWant-P.r)*Math.min(1,dt*10);
+  // la trajectoire suit le nez (le glissement latéral disparaît en ~0,1 s)
+  const alat=P.r*P.vx-(P.vy+.07*P.r*P.vx)*14;        // + une petite dérive naturelle en virage (~3-4°)
+  // braquer fort coûte un peu de vitesse
+  const scrub=g*.26*P.stIn*P.stIn*clamp(v/20,0,1);
   along-=scrub*sb;
   P.vx+=(along+P.r*P.vy)*dt;P.vy+=(alat-P.r*P.vx)*dt;
   if(P.vx<0&&!gas)P.vx=0;
   ax=along;ay=alat;
-  const dl=Math.atan(wb*P.stIn*kMax);P.steer+=(dl-P.steer)*Math.min(1,dt*14);
+  const dl=clamp(Math.atan(wb*rWant/Math.max(vv,1)),-LOCK,LOCK)*.6+P.stIn*LOCK*.4;P.steer+=(dl-P.steer)*Math.min(1,dt*14);
   move(P,dt);P.side=0}
  P.ax+=(clamp(ax,-14,14)-P.ax)*Math.min(1,dt*8);P.ay=ay;
  P.beta=P.vx>.5?Math.atan2(P.vy,P.vx):0;
  // pour les effets (fumée, crissement) : rien en virage normal, sauf tout près de la limite
- const lim=P.drift>0?0:clamp((Math.abs(ay)/muG-.86)/.14,0,1)*.2;
+ const lim=P.drift>0?0:Math.abs(P.stIn)>.9&&v>22?.15:0;
  P.slipR=P.drift>0?-P.beta+(P.beta<0?-.12:.12)*(keep?1:.3):lim*Math.sign(ay||1);P.slipF=P.steer;P.vth=P.r;
  return P}
 function move(P,dt){P.h+=P.r*dt;const s=Math.sin(P.h),c=Math.cos(P.h);P.x+=(P.vx*s+P.vy*c)*dt;P.z+=(-P.vx*c+P.vy*s)*dt}

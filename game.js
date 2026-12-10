@@ -17,7 +17,7 @@ const GY={on:false,ang:0,zero:0,last:0,
   try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().then(r=>r==='granted'?go():fail(why||'Autorisation refusée. Sur iPhone : quitte la page, rouvre-la et touche « Autoriser ».')).catch(()=>fail(why||'Cette page n\'a pas le droit de lire le capteur.'));
    else if(window.DeviceOrientationEvent)go();else fail('Pas de capteur de mouvement.')}catch(e){fail(why||'Pas de capteur de mouvement.')}},
  cal(){GY.zero=GY.ang},
- steer(){let a=GY.ang-GY.zero;if(a>Math.PI)a-=2*Math.PI;if(a<-Math.PI)a+=2*Math.PI;a*=S.set.inv?-1:1;const dz=.05,full=.52/S.set.sens,x=clamp((Math.abs(a)-dz)/(full-dz),0,1);return Math.sign(a)*Math.pow(x,1.7)}};
+ steer(){let a=GY.ang-GY.zero;if(a>Math.PI)a-=2*Math.PI;if(a<-Math.PI)a+=2*Math.PI;a*=S.set.inv?-1:1;const dz=.035,full=.38/S.set.sens,x=clamp((Math.abs(a)-dz)/(full-dz),0,1);return Math.sign(a)*Math.pow(x,1.25)}};
 const useGyro=()=>S.set.ctrl==='gyro'&&GY.on;
 
 /* ---------- Voiture du joueur ---------- */
@@ -86,7 +86,7 @@ function walls(){
 
 function runUpdate(dt){
  R.time+=dt;const counting=R.time<0;
- const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);G.steer=useGyro()?G.steer+(st-G.steer)*Math.min(1,dt*9):G.steer+clamp(st-G.steer,-dt*(st?6:9),dt*(st?6:9));   // gyro lissé (tremblements de la main filtrés)
+ const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);G.steer=useGyro()?G.steer+(st-G.steer)*Math.min(1,dt*15):G.steer+clamp(st-G.steer,-dt*(st?6:9),dt*(st?6:9));   // gyro lissé (tremblements de la main filtrés)
  R.gas=clamp(R.gas+(K.g?dt*8:-dt*10),0,1);const brk=K.b?1:0;G.braking=brk&&P.vx>.5;
  const nOn=!counting&&!!K.n&&R.nitro>.01&&R.gas>.2;if(nOn&&!R.nitroOn)AU.sfx('nitro');R.nitroOn=nOn;if(nOn)R.nitro=Math.max(0,R.nitro-dt*.3);
  if(R.gas<.3&&R.lastGas>=.3&&P.spool>.55&&PC.pf.turbo)AU.blowoff();R.lastGas=R.gas;
