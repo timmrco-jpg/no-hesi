@@ -175,6 +175,10 @@ function renderSettings(){const s=S.set,why=GY.blocked();
  <p class="note">${why?'⚠ '+why:'Gyroscope : tiens le téléphone en paysage et tourne-le comme un volant. Sur iPhone, Safari demande l\'autorisation : touche « Autoriser ».'} ${s.ctrl==='gyro'?(GY.on?'Capteur actif.':'Capteur inactif.'):''}</p>
  <label class="sl"><span>Sensibilité</span><b>${fx1(s.sens)}</b><input type="range" id="sens" min="0.5" max="2" step="0.1" value="${s.sens}"></label>
  <div class="chips"><button class="chip2${s.inv?' on':''}" data-s="inv">Inverser la direction</button><button class="chip2" data-s="cal">Recalibrer le neutre</button><button class="chip2${document.body.classList.contains('touch')?' on':''}" data-s="touch">Toujours afficher les pédales</button></div>
+ <h4>Conduite</h4>
+ <label class="sl"><span>Adhérence</span><b>${Math.round((s.grip??1)*100)} %</b><input type="range" id="grip" min="0.8" max="1.2" step="0.05" value="${s.grip??1}"></label>
+ <label class="sl"><span>Glisse en drift</span><b>${Math.round((s.slide??.5)*100)} %</b><input type="range" id="slide" min="0" max="1" step="0.05" value="${s.slide??.5}"></label>
+ <p class="note">Plus d'adhérence = la voiture colle et tourne plus serré. Plus de glisse = le drift part et tient plus facilement au gaz.</p>
  <h4>Vue de départ</h4><div class="chips">${VIEWS.map((v,i)=>`<button class="chip2${s.view===i?' on':''}" data-v="${i}">${v}</button>`).join('')}</div>
  <h4>Graphismes</h4><div class="chips"><button class="chip2${s.gfx==='high'?' on':''}" data-s="hi">Haute qualité</button><button class="chip2${s.gfx==='low'?' on':''}" data-s="lo">Économie de batterie</button></div>
  <h4>Mode dev</h4><p class="note">Pour tester les caisses, les voitures et les préparations.</p>
@@ -199,6 +203,7 @@ $('#setBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const 
  save();renderSettings();refreshTop();if(G.screen==='garage')renderGarage();if(G.screen==='cases')renderCases();if(G.screen==='missions')renderMissions()};
 $('#setBody').oninput=e=>{const t=e.target,s=S.set;slTick();
  if(t.id==='sens'){s.sens=+t.value;t.previousElementSibling.textContent=fx1(s.sens)}
+ else if(t.id==='grip'||t.id==='slide'){s[t.id]=+t.value;t.previousElementSibling.textContent=Math.round(t.value*100)+' %';tuneCar()}
  else if(t.id==='vMus'||t.id==='vSfx'){s[t.id==='vMus'?'mus':'sfx']=+t.value;t.previousElementSibling.textContent=Math.round(t.value*100)+' %';vols()}save()};
 
 /* ---------- Boutons ---------- */

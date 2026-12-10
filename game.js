@@ -22,7 +22,9 @@ const useGyro=()=>S.set.ctrl==='gyro'&&GY.on;
 
 /* ---------- Voiture du joueur ---------- */
 function engKind(id){const k=cs(id).eng||byId[id].eng,e=ENG[k];return e.rot?'rotary':e.box?'boxer':/^V/.test(k)?'v':'inline'}
-function setCar(id){if(PC)scene.remove(PC.g);PC=buildCar(id,cs(id));PC.pf=perf(id);PCC=physCar(PC.pf,PC.D,PC.c);
+/* réglages de conduite du joueur : adhérence (x0,8 à x1,2) et glisse en drift (0 à 1) */
+function tuneCar(){if(!PCC)return;const g=S.set.grip??1,d=S.set.slide??.5;PCC.mu=PCC.mu0*g;PCC.slide=.08+d*.28;PCC.hold=.5+d*.7}
+function setCar(id){if(PC)scene.remove(PC.g);PC=buildCar(id,cs(id));PC.pf=perf(id);PCC=physCar(PC.pf,PC.D,PC.c);tuneCar();
  PC.g.add(pSpot,pSpotT);pSpot.position.set(0,.8,PC.D.z0);pSpotT.position.set(0,0,-30);pSpot.target=pSpotT;
  PC.pool=new THREE.Mesh(POOLG,POOLM);PC.pool.scale.set(5,1,18);PC.pool.position.set(0,.05,PC.D.z0-9.5);PC.pool.visible=NIGHT;PC.g.add(PC.pool);
  scene.add(PC.g);placeCar();
