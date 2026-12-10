@@ -17,7 +17,7 @@ const GY={on:false,ang:0,zero:0,last:0,
   try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().then(r=>r==='granted'?go():fail(why||'Autorisation refusée. Sur iPhone : quitte la page, rouvre-la et touche « Autoriser ».')).catch(()=>fail(why||'Cette page n\'a pas le droit de lire le capteur.'));
    else if(window.DeviceOrientationEvent)go();else fail('Pas de capteur de mouvement.')}catch(e){fail(why||'Pas de capteur de mouvement.')}},
  cal(){GY.zero=GY.ang},
- steer(){let a=GY.ang-GY.zero;if(a>Math.PI)a-=2*Math.PI;if(a<-Math.PI)a+=2*Math.PI;const v=clamp(a*(S.set.inv?-1:1)/(.42/S.set.sens),-1,1);return Math.abs(v)<.04?0:v}};
+ steer(){let a=GY.ang-GY.zero;if(a>Math.PI)a-=2*Math.PI;if(a<-Math.PI)a+=2*Math.PI;a*=S.set.inv?-1:1;const dz=.05,full=.52/S.set.sens,x=clamp((Math.abs(a)-dz)/(full-dz),0,1);return Math.sign(a)*Math.pow(x,1.7)}};
 const useGyro=()=>S.set.ctrl==='gyro'&&GY.on;
 
 /* ---------- Voiture du joueur ---------- */
@@ -86,7 +86,7 @@ function walls(){
 
 function runUpdate(dt){
  R.time+=dt;const counting=R.time<0;
- const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);G.steer=useGyro()?st:G.steer+clamp(st-G.steer,-dt*6,dt*6);
+ const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);G.steer=useGyro()?G.steer+(st-G.steer)*Math.min(1,dt*9):G.steer+clamp(st-G.steer,-dt*(st?6:9),dt*(st?6:9));   // gyro lissé (tremblements de la main filtrés)
  R.gas=clamp(R.gas+(K.g?dt*8:-dt*10),0,1);const brk=K.b?1:0;G.braking=brk&&P.vx>.5;
  const nOn=!counting&&!!K.n&&R.nitro>.01&&R.gas>.2;if(nOn&&!R.nitroOn)AU.sfx('nitro');R.nitroOn=nOn;if(nOn)R.nitro=Math.max(0,R.nitro-dt*.3);
  if(R.gas<.3&&R.lastGas>=.3&&P.spool>.55&&PC.pf.turbo)AU.blowoff();R.lastGas=R.gas;
@@ -121,7 +121,7 @@ function carVisual(dt,spd,brk){
  PC.wheels.forEach(w=>{const rear=!PC.fw.includes(w.parent.parent);w.rotation.x-=(Math.sign(P.vx)*spd+(rear?P.wspin*25:0))*dt/wr*(K.h&&rear&&spd>2?0:1)});
  PC.brakeM.color.setScalar(brk?1.7:.6);PC.flame.visible=!!(R&&R.nitroOn);if(PC.flame.visible)PC.flame.scale.set(1,1,rnd(.7,1.3));
  if(PC.sw)PC.sw.rotation.z=-P.steer*4;
- const slip=Math.max(Math.abs(P.slipR)*2.4-.25,P.wspin*1.5,K.h&&spd>4?.9:0,G.braking&&spd>8?.25:0);P.tslip=clamp(slip,0,1);
+ const slip=Math.max(Math.abs(P.slipR)*2.4-.25,P.wspin*1.5,K.h&&spd>4?.9:0,G.braking&&spd>8?.08:0);P.tslip=clamp(slip,0,1);
  if(P.tslip>.3&&spd>3)tireFx(P.tslip,spd)}
 function crashUpdate(dt){
  G.crashT+=dt;const sd=G.crashT<.9?dt*.3:dt,sp=Math.hypot(P.wx,P.wz),ns=Math.max(0,sp-26*sd),k=sp>0?ns/sp:0;P.wx*=k;P.wz*=k;
