@@ -116,7 +116,10 @@ function runUpdate(dt){
 }
 function carVisual(dt,spd,brk){
  placeCar();
- PC.body.rotation.z=lerp(PC.body.rotation.z,clamp(P.ay*.0007,-.014,.014),Math.min(1,dt*10));PC.body.rotation.x=lerp(PC.body.rotation.x,clamp(P.ax*.0012,-.012,.012),Math.min(1,dt*10));   // caisse ferme : très peu de roulis/tangage
+ {const B=G.bs||(G.bs={z:0,vz:0,x:0,vx:0}),h=Math.min(dt,1/30);   // caisse sur ressort : elle prend l'appui, puis se pose (petit dépassement)
+  const tz=clamp(P.ay*.0011,-.026,.026),tx=clamp(P.ax*.0016,-.02,.02);
+  B.vz+=((tz-B.z)*110-B.vz*9.5)*h;B.z+=B.vz*h;B.vx+=((tx-B.x)*90-B.vx*9)*h;B.x+=B.vx*h;
+  PC.body.rotation.z=B.z;PC.body.rotation.x=B.x}
  for(const h of PC.fw)h.rotation.y=-P.steer;const wr=PC.D.wr;
  PC.wheels.forEach(w=>{const rear=!PC.fw.includes(w.parent.parent);w.rotation.x-=(Math.sign(P.vx)*spd+(rear?P.wspin*25:0))*dt/wr*(K.h&&rear&&spd>2?0:1)});
  PC.brakeM.color.setScalar(brk?1.7:.6);PC.flame.visible=!!(R&&R.nitroOn);if(PC.flame.visible)PC.flame.scale.set(1,1,rnd(.7,1.3));
