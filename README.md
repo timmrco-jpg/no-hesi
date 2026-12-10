@@ -16,3 +16,5 @@ Sons :
 - Interface : Kenney Interface Sounds (CC0), dans `assets/sfx/`
 - Moteur : « Engine loop » par qubodup (CC-BY 3.0, OpenGameArt) et boucles moteur de domasx2 (CC0, OpenGameArt), dans `assets/engine/`
 - Musique générée dans le jeu (`audio.js`)
+
+- Physique « carphysics2d » (au choix dans Réglages) : d'après carphysics2d de Mike Linkovich (licence MIT, http://www.spacejack.ca/projects/carphysics2d/), adapté de « Car Physics for Games » de Marco Monster.

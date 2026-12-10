@@ -176,6 +176,8 @@ function renderSettings(){const s=S.set,why=GY.blocked();
  <label class="sl"><span>Sensibilité</span><b>${fx1(s.sens)}</b><input type="range" id="sens" min="0.5" max="2" step="0.1" value="${s.sens}"></label>
  <div class="chips"><button class="chip2${s.inv?' on':''}" data-s="inv">Inverser la direction</button><button class="chip2" data-s="cal">Recalibrer le neutre</button><button class="chip2${document.body.classList.contains('touch')?' on':''}" data-s="touch">Toujours afficher les pédales</button></div>
  <h4>Conduite</h4>
+ <div class="chips"><button class="chip2${s.pm!=='cp'?' on':''}" data-s="pmA">Modèle v8 (accroche)</button><button class="chip2${s.pm==='cp'?' on':''}" data-s="pmB">Modèle carphysics2d</button></div>
+ <p class="note">Deux physiques à comparer. v8 : accroche forte, drift au frein à main. carphysics2d : modèle open source (licence MIT) tiré de l'article « Car Physics for Games », plus glissant, l'arrière part dès qu'on braque fort.</p>
  <label class="sl"><span>Adhérence</span><b>${Math.round((s.grip??1)*100)} %</b><input type="range" id="grip" min="0.8" max="1.2" step="0.05" value="${s.grip??1}"></label>
  <label class="sl"><span>Glisse en drift</span><b>${Math.round((s.slide??.5)*100)} %</b><input type="range" id="slide" min="0" max="1" step="0.05" value="${s.slide??.5}"></label>
  <p class="note">La voiture accroche et va où tu tournes. Pour drifter : un coup de frein à main en braquant fait décrocher l'arrière, puis reste sur le gaz. Volant au neutre = l'angle se tient ; vers l'intérieur = plus d'angle ; contre-braquer = moins, jusqu'à basculer de l'autre côté. Lâche le gaz pour raccrocher. Plus d'adhérence = virages plus serrés ; plus de glisse = drift plus large et plus facile à tenir.</p>
@@ -192,6 +194,7 @@ $('#setBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const 
  else if(a==='btn'){s.ctrl='btn';touchLayout()}
  else if(a==='gyro'){s.ctrl='gyro';GY.start(ok=>{if(ok)toast('Gyroscope actif','Tourne le téléphone comme un volant.');touchLayout();renderSettings()})}
  else if(a==='inv')s.inv=!s.inv;else if(a==='cal'){GY.cal();toast('Neutre recalibré','Position actuelle = tout droit.')}
+ else if(a==='pmA'||a==='pmB'){s.pm=a==='pmB'?'cp':'v8';if(typeof P!=='undefined'&&P){P.r=0;P.vy=0}toast('Physique : '+(s.pm==='cp'?'carphysics2d':'v8'),'Active tout de suite')}
  else if(a==='touch'){s.touch=!document.body.classList.contains('touch');document.body.classList.toggle('touch',s.touch)}
  else if(a==='hi'||a==='lo'){s.gfx=a==='hi'?'high':'low';resize()}
  else if(b.dataset.v!=null)s.view=+b.dataset.v;

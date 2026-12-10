@@ -13,7 +13,7 @@
 const PHY={g:9.81,dt:1/120,sub:4,GR:[.27,.42,.56,.7,.85,1.04]};
 const LOCK=.6,A0=.06;                                  // braquage max ; angle de dérive où le pneu donne ~76 % de sa force
 const tire=a=>Math.tanh(a/A0);
-function physCar(pf,D,c){
+function carA(pf,D,c){
  const m=pf.kg,wb=D&&D.wb?D.wb:2.5,Pw=pf.hp*745.7,vm=pf.vmax/3.6,roll=m*.13,awd=!!(c&&c.awd),fwd=!!(c&&c.fwd);
  const a=wb*.47,b=wb*.53;
  const C_={m,wb,a,b,Iz:m*a*b*.8,Pw,vm,roll,cd:Math.max(.05,(Pw/vm-roll)/(vm*vm)),
@@ -25,9 +25,8 @@ const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;retur
 /* accroche latérale « arcade » selon la vitesse (en g) : donne une rotation d'environ 60°/s à 100 km/h */
 const latMu=v=>clamp((1.35-.011*v)*v/(.9*9.81),1.5,4.6);
 /* inp : {steer -1..1, gas 0..1, brake 0..1, hb 0/1, nitro 0/1, hold (départ arrêté)} */
-function physStep(P,inp,C,dt){
- const n=PHY.sub,h=dt/n;for(let i=0;i<n;i++)sub(P,inp,C,h,i===0);return P}
-function sub(P,inp,C,dt,first){
+
+function subA(P,inp,C,dt,first){
  const{m,wb,a,b}=C,g=PHY.g,GR=PHY.GR,brake=inp.brake||0;
  const v=Math.hypot(P.vx,P.vy),fwd=P.vx>0?v:0;
  // ---------- moteur et boîte ----------
@@ -116,4 +115,98 @@ function sub(P,inp,C,dt,first){
  const ang=Math.abs(P.beta);P.drift=clamp((ang-.12)/.3,0,1);P.side=P.drift>0?-Math.sign(P.beta):0;
  P.slipR=ar*(hb?1.6:1)+Math.sign(ar||1)*(P.dl?.12:0);P.slipF=af;P.vth=P.r}
 function move(P,dt){P.h+=P.r*dt;const s=Math.sin(P.h),c=Math.cos(P.h);P.x+=(P.vx*s+P.vy*c)*dt;P.z+=(-P.vx*c+P.vy*s)*dt}
+
+/* ======================= Modèle B : carphysics2d ======================= */
+/* No Hesi : physique de voiture reprise de « carphysics2d » (Mike Linkovich, licence MIT,
+   http://www.spacejack.ca/projects/carphysics2d/), elle-même adaptée de l'article de référence
+   « Car Physics for Games » de Marco Monster. Le cœur (doPhysics : poids sur les essieux, angles de dérive, pneus
+   à raideur linéaire plafonnée, frein à main qui réduit l'accroche arrière, couple de lacet) est repris tel quel ;
+   seuls changent : le moteur et la boîte (ceux du jeu), le repère (x avant, y droite), et un mode « très basse
+   vitesse » pour la marche arrière.
+   MIT License — Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+   associated documentation files, to deal in the Software without restriction, subject to the following condition:
+   the above copyright notice and this permission notice shall be included in all copies or substantial portions.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+   Repère voiture : x vers l'avant, y vers la droite, r > 0 = tourne à droite. Monde : avant = (sin h, -cos h),
+   droite = (cos h, sin h). beta = atan2(vy, vx) ; drift à droite => beta < 0. */
+function carB(pf,D,c){
+ const m=pf.kg,wb=D&&D.wb?D.wb:2.5,Pw=pf.hp*745.7,vm=pf.vmax/3.6,roll=m*.13,awd=!!(c&&c.awd),fwd=!!(c&&c.fwd);
+ const C_={m,wb,a:wb/2,b:wb/2,Pw,vm,roll,cd:Math.max(.05,(Pw/vm-roll)/(vm*vm)),awd,fwd,turbo:!!pf.turbo,lag:pf.lag||.3,boost:pf.boost||0,
+  trac:m*clamp(pf.acc*1.1,5,15),pw:clamp((pf.hp/pf.kg-.09)/.2,0,1),
+  // réglages carphysics2d (valeurs par défaut de la bibliothèque)
+  inertiaScale:1,cgHeight:.55,tireGrip:2,lockGrip:.7,weightTransfer:.2,maxSteer:.6,csF:5,csR:5.2,airResist:2.5,rollResist:8,
+  mu:clamp(1.02+(pf.hand-8)*.04,.94,1.18),slide:.22,hold:.85};
+ C_.mu0=C_.mu;return C_}
+function subB(P,inp,C,dt,first){
+ const{m,wb}=C,a=wb/2,b=wb/2,g=PHY.g,GR=PHY.GR,brake=inp.brake||0;
+ const v=Math.hypot(P.vx,P.vy),fwd=P.vx>0?v:0;
+ // ---------- moteur et boîte (ceux du jeu) ----------
+ const gas=inp.hold?0:inp.gas;
+ const rev=brake>.5&&!inp.gas&&P.vx<.6&&!inp.hold;P.rev=rev;if(P.cut>0)P.cut-=dt;
+ const gv=C.vm*GR[P.gear-1];
+ if(first){
+  if(!rev){if(fwd/gv>.95&&P.gear<6&&gas>.1){P.gear++;P.cut=.12;P.shifted=1}
+   else if(P.gear>1&&fwd/(C.vm*GR[P.gear-2])<.64){P.gear--;P.shifted=-1}}
+  else P.gear=1}
+ const wr2=fwd/(C.vm*GR[P.gear-1]),launch=fwd<gv*.45?gas*(.5-wr2):0,free=inp.hold?.13+inp.gas*.86:0;
+ let rpmT=Math.max(.13,wr2,launch,free);
+ if(P.wspin>.05)rpmT=Math.min(1,rpmT+P.wspin*.4);
+ P.rpm+=(rpmT-P.rpm)*Math.min(1,dt*(inp.hold?9:16));if(P.rpm>.985){P.rpm=.95;if(inp.hold)P.rpm=.9}
+ const sh=C.turbo?1-1/(1+C.boost*.4):0;
+ P.spool=C.turbo?clamp(P.spool+(gas>.5&&P.rpm>.32?dt/Math.max(.1,C.lag):-dt*3),0,1):1;
+ const nit=inp.nitro?1.38:1,pc=.55+.45*Math.sin(clamp(wr2,0,1)*Math.PI*.55);
+ let Fd=0;
+ if(gas>0&&!rev&&P.cut<=0&&!(P.gear===6&&wr2>=1))Fd=gas*Math.min(C.trac*(inp.nitro?1.12:1),C.Pw*pc*(1-sh*(1-P.spool))*nit/Math.max(fwd,2.5));
+ P.stIn+=clamp((inp.steer||0)-P.stIn,-dt*40,dt*40);
+ // ---------- marche arrière et très basse vitesse ----------
+ if(rev||P.vx<-.2||(v<1.5&&!Fd)){
+  let vx=P.vx;
+  if(rev)vx=Math.max(-6,vx-2.6*dt);
+  else if(vx<-.2){vx+=(gas*12+brake*8+.8)*dt;if(vx>-.2&&!gas)vx=0}
+  else{vx=Math.max(0,vx-(brake*8+.6+(inp.hb?3:0))*dt);if(!gas&&vx<.15)vx=0}
+  const d=P.stIn*C.maxSteer;P.steer+=(d-P.steer)*Math.min(1,dt*12);
+  P.r=vx*Math.tan(P.steer)/wb;P.vx=vx;P.vy*=1-Math.min(1,dt*10);P.ax=0;P.ay=0;P.wspin=0;P.drift=0;
+  move(P,dt);P.beta=0;P.slipR=0;P.slipF=0;return}
+ // ---------- carphysics2d : doPhysics ----------
+ const grip=C.tireGrip*C.mu/1.02;
+ // direction « sûre » de la bibliothèque : l'angle max baisse avec la vitesse
+ const safe=Math.min(1-Math.min(v,250)/280,3/(Math.max(v,1)*.6));   // + angle limité à haute vitesse (sinon la voiture part en toupie sur autoroute)
+ P.steer=P.stIn*safe*C.maxSteer;
+ // poids sur les essieux + transfert de charge à l'accélération/au freinage
+ const Wf=m*((b/wb)*g-C.weightTransfer*P.ax*C.cgHeight/wb),Wr=m*((a/wb)*g+C.weightTransfer*P.ax*C.cgHeight/wb);
+ // vitesse des roues due au lacet, angles de dérive
+ const sf=Math.atan2(P.vy+a*P.r,Math.abs(P.vx))-Math.sign(P.vx)*P.steer;
+ const sr=Math.atan2(P.vy-b*P.r,Math.abs(P.vx));
+ const hb=inp.hb?1:0;
+ const gripF=grip,gripR=grip*(1-hb*(1-C.lockGrip));
+ const Ffy=clamp(-C.csF*sf,-gripF,gripF)*Wf,Fry=clamp(-C.csR*sr,-gripR,gripR)*Wr;
+ // traction / frein (moteur du jeu) ; frein à main = frein arrière de la bibliothèque (brakeForce/2,5)
+ const brkF=Math.min(brake*m*Math.min(C.mu,1.1)*g*.95+hb*m*g*.4,m*Math.min(C.mu,1.1)*g*.95);
+ const eb=gas<.1&&P.vx>1?m*(.7+2.2*clamp(P.rpm,0,1))*Math.sqrt(GR[0]/GR[P.gear-1]):0;
+ const Fx=Fd-(brkF+eb)*Math.sign(P.vx);
+ const dragx=-C.rollResist*P.vx-C.airResist*P.vx*Math.abs(P.vx)-(C.cd*P.vx*Math.abs(P.vx)+C.roll*Math.sign(P.vx));
+ const dragy=-C.rollResist*P.vy-C.airResist*P.vy*Math.abs(P.vy);
+ const Tx=dragx+Fx,Ty=dragy+Math.cos(P.steer)*Ffy+Fry;
+ const axc=Tx/m,ayc=Ty/m;
+ // intégration en repère monde (comme la bibliothèque) puis retour au repère voiture
+ const sn=Math.sin(P.h),cs=Math.cos(P.h);
+ let wx=P.vx*sn+P.vy*cs,wz=-P.vx*cs+P.vy*sn;
+ wx+=(axc*sn+ayc*cs)*dt;wz+=(-axc*cs+ayc*sn)*dt;
+ const torque=Ffy*a-Fry*b;
+ P.r+=torque/(m*C.inertiaScale)*dt;
+ P.h+=P.r*dt;
+ P.x+=wx*dt;P.z+=wz*dt;
+ const s2=Math.sin(P.h),c2=Math.cos(P.h);
+ P.vx=wx*s2-wz*c2;P.vy=wx*c2+wz*s2;
+ if(P.vx<0&&!gas&&!rev){P.vx=0}
+ P.ax=axc;P.ay=ayc;
+ P.wspin=clamp((Fd-C.trac*.85)/(m*4),0,1)+(Math.abs(sr)>.2&&gas>.5&&!C.fwd?.6:0);
+ P.beta=P.vx>.5?Math.atan2(P.vy,P.vx):0;
+ const ang=Math.abs(P.beta);P.drift=clamp((ang-.12)/.3,0,1);P.side=P.drift>0?-Math.sign(P.beta):0;
+ P.slipR=sr*(hb?1.6:1);P.slipF=sf;P.vth=P.r}
+
+/* deux modèles au choix (Réglages > Conduite > Modèle) : « v8 » ou « cp » (carphysics2d) */
+function physModel(){return typeof S!=='undefined'&&S.set&&S.set.pm==='cp'?'cp':(typeof PHYS_FORCE!=='undefined'?PHYS_FORCE:'v8')}
+function physCar(pf,D,c){const ca=carA(pf,D,c),cb=carB(pf,D,c);return Object.assign(cb,ca)}
+function physStep(P,inp,C,dt){const f=physModel()==='cp'?subB:subA,n=4,h=dt/n;for(let i=0;i<n;i++)f(P,inp,C,h,i===0);return P}
 if(typeof module!=='undefined')module.exports={PHY,physCar,physState,physStep};
