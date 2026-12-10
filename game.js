@@ -86,7 +86,7 @@ function walls(){
 
 function runUpdate(dt){
  R.time+=dt;const counting=R.time<0;
- const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);G.steer=useGyro()?G.steer+(st-G.steer)*Math.min(1,dt*15):G.steer+clamp(st-G.steer,-dt*(st?6:9),dt*(st?6:9));   // gyro lissé (tremblements de la main filtrés)
+ const st=useGyro()?GY.steer():(K.r?1:0)-(K.l?1:0);if(useGyro())G.steer+=(st-G.steer)*Math.min(1,dt*18);else{if(st&&G.steer*st<0)G.steer=0;G.steer+=clamp(st-G.steer,-dt*14,dt*14)}   // boutons : changer de côté repart de zéro tout de suite   // gyro lissé (tremblements de la main filtrés)
  R.gas=clamp(R.gas+(K.g?dt*8:-dt*10),0,1);const brk=K.b?1:0;G.braking=brk&&P.vx>.5;
  const nOn=!counting&&!!K.n&&R.nitro>.01&&R.gas>.2;if(nOn&&!R.nitroOn)AU.sfx('nitro');R.nitroOn=nOn;if(nOn)R.nitro=Math.max(0,R.nitro-dt*.3);
  if(R.gas<.3&&R.lastGas>=.3&&P.spool>.55&&PC.pf.turbo)AU.blowoff();R.lastGas=R.gas;
@@ -196,7 +196,7 @@ function camUpdate(dt){
   const df=o.dist*clamp(1.5/cam.aspect,1,2.3)*(G.rev?1:W>H&&H<=500?1.12:1);cam.position.set(Math.sin(o.yaw)*Math.cos(o.pitch)*df,.55+Math.sin(o.pitch)*df,Math.cos(o.yaw)*Math.cos(o.pitch)*df);cam.lookAt(LK.set(0,.55,0));cam.fov=lerp(cam.fov,40,Math.min(1,dt*4));cam.near=.05}
  else if(G.mode==='run'||G.mode==='crash'){
   const spd=Math.hypot(P.vx,P.vy),kmh=spd*3.6,sf=clamp((kmh-100)/220,0,1),v=G.mode==='crash'?0:G.view,nit=R&&R.nitroOn?1:0;
-  const tgt=P.h+(spd>3&&G.mode==='run'?clamp(P.beta,-1.1,1.1)*.6:0);G.camYaw+=angD(tgt,G.camYaw)*Math.min(1,dt*(G.mode==='crash'?1:4.5));
+  const tgt=P.h+(spd>3&&G.mode==='run'?clamp(P.beta,-1.1,1.1)*.85:0);G.camYaw+=angD(tgt,G.camYaw)*Math.min(1,dt*(G.mode==='crash'?1:12));   // caméra calée sur la trajectoire, sans flottement
   const fs=Math.sin(G.camYaw),fc=Math.cos(G.camYaw);
   if(v===0||v===1){const dist=v?10.2-sf:6.4-sf*.7,h=v?3.7-sf*.3:2.3-sf*.25,ahead=v?16:10;
    const tx=P.x-fs*dist,tz=P.z+fc*dist;if(G.mode==='crash')cam.position.lerp(V.set(tx,h+1,tz),Math.min(1,dt*1.5));else cam.position.set(tx,h,tz);

@@ -41,7 +41,7 @@ function physStep(P,inp,C,dt){
  const nit=inp.nitro?1.38:1,pc=.55+.45*Math.sin(clamp(wr2,0,1)*Math.PI*.55);
  let Fd=0;
  if(gas>0&&!rev&&P.cut<=0&&!(P.gear===6&&wr2>=1))Fd=gas*Math.min(C.trac*(inp.nitro?1.12:1),C.Pw*pc*(1-sh*(1-P.spool))*nit/Math.max(fwd,2.5));
- P.stIn+=clamp((inp.steer||0)-P.stIn,-dt*10,dt*10);
+ P.stIn+=clamp((inp.steer||0)-P.stIn,-dt*40,dt*40);
  // ---------- marche arrière et très basse vitesse : cinématique ----------
  if(rev||P.vx<-.2||(v<2.5&&!Fd)){
   let vx=P.vx;
@@ -75,15 +75,17 @@ function physStep(P,inp,C,dt){
   // ---------- DRIFT ----------
   let ang=0;
   if(keep){
-   ang=(.32+(.2+.18*C.pw)*gas+.3*into-.62*counter)*(.25+.9*C.hold);
+   ang=(.4+(.14+.1*C.pw)*gas+.14*into-.55*counter)*(.25+.9*C.hold);
    if(hb)ang=Math.max(ang,.75);
    if(inp.nitro)ang+=.05;if(C.awd)ang*=.78;
    ang=clamp(ang,.08,1.05)}
-  const bt=-side*ang,kb=keep?(hb?5:3.2):3.6;
+  const bt=-side*ang,kb=keep?(hb?5:4):3.6;
   const nb=beta+(bt-beta)*Math.min(1,dt*kb);
   // la trajectoire tourne vers l'intérieur : plus si on braque vers l'intérieur, moins si on contre-braque
-  const lat=muG*clamp(.85+.75*into+.2*gas-.6*counter,.2,1.8)*(keep?1:.8);
-  const om=side*lat/Math.max(v,3);
+  // le volant trace la ligne : neutre = la voiture tourne doucement du côté du drift, vers l'intérieur = serré,
+  // contre-braquer = la ligne s'ouvre ; l'angle, lui, reste stable (réglé surtout au gaz)
+  const rD=Math.min(v*Math.tan(LOCK)/wb,(1.35-.011*v)*C.mu/1.02);
+  const om=rD*clamp(.3*side+.7*P.stIn,-.8,1)*(keep?1:.8),lat=Math.abs(om)*v;
   // vitesse : le moteur pousse (roues arrière qui patinent), la glisse freine
   const push=Math.min(Fd/m,muG*.9)*Math.cos(Math.abs(beta))*(C.fwd?.5:1);
   const scrub=g*C.mu*(.16+.5*Math.sin(Math.min(Math.abs(beta),1.2)))+(hb?g*.3:0);
@@ -106,7 +108,7 @@ function physStep(P,inp,C,dt){
   // un peu moins à très haute vitesse ; à basse vitesse, limitée par la géométrie (empattement, braquage)
   const vv=Math.max(P.vx,0),rMax=Math.min(vv*Math.tan(LOCK)/wb,(1.35-.011*vv)*C.mu/1.02);
   const rWant=P.stIn*rMax;
-  P.r+=(rWant-P.r)*Math.min(1,dt*10);
+  P.r+=(rWant-P.r)*Math.min(1,dt*18);
   // la trajectoire suit le nez (le glissement latéral disparaît en ~0,1 s)
   const alat=P.r*P.vx-(P.vy+.07*P.r*P.vx)*14;        // + une petite dérive naturelle en virage (~3-4°)
   // braquer fort coûte un peu de vitesse
