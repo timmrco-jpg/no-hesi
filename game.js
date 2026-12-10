@@ -207,7 +207,7 @@ function camUpdate(dt){
  if(G.shake>0){const k=G.view>=2&&G.mode==='run'?.35:1;cam.position.x+=(Math.random()-.5)*G.shake*.35*k;cam.position.y+=(Math.random()-.5)*G.shake*.25*k;G.shake=Math.max(0,G.shake-dt*2.2)}
  G.kick=Math.max(0,G.kick-dt*3);cam.updateProjectionMatrix();
  if(G.stage==='garage'&&G.rev)cam.setViewOffset(W,H,0,H*(H<=500?.2:.12),W,H);
- else if(G.stage==='garage'&&!G.rev){if(W>H)cam.setViewOffset(W,H,W*.2,-H*.02,W,H);else cam.setViewOffset(W,H,0,H*.22,W,H)}
+ else if(G.stage==='garage'&&!G.rev){if(W>H)cam.setViewOffset(W,H,G.tab?W*.2:0,-H*.02,W,H);else cam.setViewOffset(W,H,0,H*.22,W,H)}
  else if(G.screen==='menu'&&G.stage==='road')cam.setViewOffset(W,H,narrow&&W<H?0:-W*.17,narrow&&W<H?H*.16:0,W,H);
  else cam.clearViewOffset();
 }
@@ -277,7 +277,7 @@ addEventListener('pointerdown',()=>AU.init());
 $$('.tb').forEach(b=>{const k=b.dataset.k,on=v=>e=>{e.preventDefault();K[k]=v;b.classList.toggle('on',!!v)};
  b.addEventListener('pointerdown',e=>{b.setPointerCapture&&b.setPointerCapture(e.pointerId);on(1)(e)});b.addEventListener('pointerup',on(0));b.addEventListener('pointercancel',on(0));b.addEventListener('lostpointercapture',on(0));b.addEventListener('contextmenu',e=>e.preventDefault())});
 function touchLayout(){$('#touch').classList.toggle('gyro',useGyro())}
-function togglePause(){if(G.mode!=='run')return;G.paused=!G.paused;$('#pause').hidden=!G.paused;for(const k in K)K[k]=0;$$('.tb').forEach(b=>b.classList.remove('on'));AU.music(G.paused?'menu':'race')}
+function togglePause(){if(G.mode!=='run')return;G.paused=!G.paused;$('#pause').hidden=!G.paused;for(const k in K)K[k]=0;$$('.tb').forEach(b=>b.classList.remove('on'))}
 /* orbite du garage à la souris / au doigt */
 {const ptr=new Map();let pd=0;const cv=$('#gl');
  cv.addEventListener('pointerdown',e=>{if(G.stage!=='garage')return;ptr.set(e.pointerId,[e.clientX,e.clientY]);G.drag=true;G.orb.auto=false;cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)});

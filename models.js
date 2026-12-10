@@ -35,21 +35,28 @@ function arcGeo(R,r,d,seg){seg=seg||10;const sh=new THREE.Shape();sh.moveTo(R,0)
 
 
 /* ---------- Modèles Kenney Car Kit (CC0, kenney.nl) : lecture GLB sans bibliothèque ---------- */
-const KN={tex:null,glb:{},raw:{},ready:false};
+const KN={tex:null,glb:{},raw:{},ready:false,jdm:null};
 const K_FILES=['hatchback-sports','sedan-sports','sedan','police','taxi','suv','suv-luxury','van','delivery','truck','ambulance','garbage-truck','firetruck','wheel-racing','wheel-dark'];
 function loadAssets(prog){
- let done=0;const tot=K_FILES.length+1,tick=()=>prog&&prog(++done/tot);
+ let done=0;const tot=K_FILES.length+2,tick=()=>prog&&prog(++done/tot);
  const img=new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
   KN.tex={w:im.width,h:im.height,d:x.getImageData(0,0,im.width,im.height).data};tick();ok()};im.onerror=()=>ko(new Error('colormap'));im.src='assets/colormap.png'});
  const files=fetch('assets/kenney-cars.json').then(r=>{if(!r.ok)throw new Error('kenney-cars.json');return r.json()}).then(all=>{for(const n of K_FILES){const m=all[n],bs=atob(m.bin),u=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);KN.glb[n]={j:m.j,bin:u.buffer};tick()}});
- return Promise.all([img,files]).then(()=>{KN.ready=true})}
+ const jdm=fetch('assets/cars-jdm.json').then(r=>{if(!r.ok)throw new Error('cars-jdm.json');return r.json()}).then(j=>{KN.jdm=j;tick()});
+ return Promise.all([img,files,jdm]).then(()=>{KN.ready=true})}
 function parseGLB(buf){const dv=new DataView(buf),jl=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bo=20+jl,bl=dv.getUint32(bo,true);return{j,bin:buf.slice(bo+8,bo+8+bl)}}
 function glbAcc(g,i){const a=g.j.accessors[i],v=g.j.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
  const C=a.componentType===5126?Float32Array:a.componentType===5125?Uint32Array:a.componentType===5123?Uint16Array:Uint8Array,bpe=C.BYTES_PER_ELEMENT,st=v.byteStride?v.byteStride/bpe:n,off=(v.byteOffset||0)+(a.byteOffset||0);
  const src=new C(g.bin,off,(a.count-1)*st+n);if(st===n)return src;const out=new C(a.count*n);for(let k=0;k<a.count;k++)for(let q=0;q<n;q++)out[k*n+q]=src[k*st+q];return out}
 /* pièces d'un modèle : positions dépliées (repère du modèle), couleurs lues dans la palette, centre du nœud */
+/* voitures détaillées (poly.pizza, CC-BY) préparées par bake_cars.py : positions int16, couleurs uint8, type de sommet */
+function b64(s,T){const bs=atob(s),u=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);return new T(u.buffer)}
+function jParts(name){const m=KN.jdm[name],S=m.S/32767,deq=a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]*S;return o},cf=a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]/255;return o};
+ const out=[{name:'body',pos:deq(b64(m.body.p,Int16Array)),col:cf(b64(m.body.c,Uint8Array)),kind:b64(m.body.k,Uint8Array),c:[0,0,0]}];
+ m.wheels.forEach((w,i)=>{const p=deq(b64(w.p,Int16Array));for(let q=0;q<p.length;q+=3){p[q]+=w.c[0];p[q+1]+=w.c[1];p[q+2]+=w.c[2]}out.push({name:'wheel'+i,pos:p,col:cf(b64(w.c8,Uint8Array)),c:w.c,r:w.r,ws:1})});
+ return out}
 function kParts(name){
- if(KN.raw[name])return KN.raw[name];const g=KN.glb[name],T=KN.tex,out=[],M=new THREE.Matrix4(),V3=new THREE.Vector3();
+ if(KN.raw[name])return KN.raw[name];if(KN.jdm&&KN.jdm[name])return KN.raw[name]=jParts(name);const g=KN.glb[name],T=KN.tex,out=[],M=new THREE.Matrix4(),V3=new THREE.Vector3();
  const walk=(ni,pm)=>{const nd=g.j.nodes[ni],m=new THREE.Matrix4();
   if(nd.matrix)m.fromArray(nd.matrix);else m.compose(new THREE.Vector3(...(nd.translation||[0,0,0])),new THREE.Quaternion(...(nd.rotation||[0,0,0,1])),new THREE.Vector3(...(nd.scale||[1,1,1])));
   if(pm)m.premultiply(pm);
@@ -75,24 +82,28 @@ const KBASE={
  'van':{L:5.1,sx:.86,sy:.9},'delivery':{L:6.4,sx:.86,sy:.9},'truck':{L:5.3,sx:.86,sy:.9},'ambulance':{L:6.2,sx:.86,sy:.9},'garbage-truck':{L:8,sx:.86,sy:.9},'firetruck':{L:8.4,sx:.86,sy:.9}};
 /* Carrosserie transformée : chop du toit, largeur, peinture, vitres teintées, bas de caisse */
 function kBody(name,cfg){
- cfg=cfg||{};const parts=kParts(name),B=KBASE[name]||{L:4.5,sx:.86,sy:.85};
+ cfg=cfg||{};const parts=kParts(name),jd=!!(KN.jdm&&KN.jdm[name]),B=KBASE[name]||(jd?{L:4.4,sx:1,sy:1}:{L:4.5,sx:.86,sy:.85});
+ const glassAt=(p,i)=>p.kind?p.kind[i/3]===2:isGlass(p.col[i],p.col[i+1],p.col[i+2]);
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,gy=1e9,gyMax=-1e9;
  for(const p of parts){if(p.name.startsWith('wheel'))continue;for(let i=0;i<p.pos.length;i+=3){x0=Math.min(x0,p.pos[i]);x1=Math.max(x1,p.pos[i]);z0=Math.min(z0,p.pos[i+2]);z1=Math.max(z1,p.pos[i+2]);
-  if(isGlass(p.col[i],p.col[i+1],p.col[i+2])){gy=Math.min(gy,p.pos[i+1]);gyMax=Math.max(gyMax,p.pos[i+1])}}}
- const L=cfg.L||B.L,k=L/(z1-z0),kx=k*B.sx*(cfg.w||1),ky=k*B.sy,belt=gy-.015,roof=cfg.roof||1,hue=cfg.paint!=null?baseHue(parts):null;
+  if(glassAt(p,i)){gy=Math.min(gy,p.pos[i+1]);gyMax=Math.max(gyMax,p.pos[i+1])}}}
+ const L=cfg.L||B.L,k=L/(z1-z0),kx=k*B.sx*(cfg.w||1),ky=k*B.sy,belt=gy-.015*(jd?(z1-z0)/4.4:1),roof=jd?1:(cfg.roof||1),hue=cfg.paint!=null&&!jd?baseHue(parts):null;
+ const isPaint=(p,i,h,s,v)=>p.kind?p.kind[i/3]===1:(s>.4&&v>.5&&hueD(h,hue)<9);
  const pc=cfg.paint!=null?new THREE.Color(cfg.paint):null,tint=cfg.tint!==false,panda=cfg.panda,pandaY=belt*.62;
- let pl=0,pn=0;if(pc){for(const p of parts){if(p.name.startsWith('wheel'))continue;for(let i=0;i<p.col.length;i+=3){const[h,s,v]=hsv(p.col[i],p.col[i+1],p.col[i+2]);if(s>.4&&v>.5&&hueD(h,hue)<9){pl+=lum(p.col[i],p.col[i+1],p.col[i+2]);pn++}}}}
+ let pl=0,pn=0;if(pc){for(const p of parts){if(p.name.startsWith('wheel'))continue;for(let i=0;i<p.col.length;i+=3){const[h,s,v]=hsv(p.col[i],p.col[i+1],p.col[i+2]);if(isPaint(p,i,h,s,v)){pl+=lum(p.col[i],p.col[i+1],p.col[i+2]);pn++}}}}
  pl=pn?pl/pn:1;
- const body={pos:[],col:[]},spoiler={pos:[],col:[]},wheels=[],zm=(z0+z1)/2;
+ const body={pos:[],col:[]},spoiler={pos:[],col:[]},tail={pos:[],col:[]},wheels=[],zm=(z0+z1)/2;
  const tf=(x,y,z)=>{if(y>belt)y=belt+(y-belt)*roof;return[-x*kx,y*ky,-(z-zm)*k]};
  for(const p of parts){
-  if(p.name.startsWith('wheel')){const c=p.c,pos=new Float32Array(p.pos.length);for(let i=0;i<p.pos.length;i+=3){pos[i]=-(p.pos[i]-c[0])*k*.9;pos[i+1]=(p.pos[i+1]-c[1])*k*.9;pos[i+2]=-(p.pos[i+2]-c[2])*k*.9}
-   wheels.push({c:[-c[0]*kx,c[1]*k*.9,-(c[2]-zm)*k],r:.3*k*.9,front:-(c[2]-zm)<0,pos,col:p.col});continue}
-  const dst=p.name==='spoiler'?spoiler:body;
-  for(let i=0;i<p.pos.length;i+=3){const q=tf(p.pos[i],p.pos[i+1],p.pos[i+2]);dst.pos.push(q[0],q[1],q[2]);
+  if(p.name.startsWith('wheel')){const c=p.c,ws=p.ws||.9,pos=new Float32Array(p.pos.length);for(let i=0;i<p.pos.length;i+=3){pos[i]=-(p.pos[i]-c[0])*k*ws;pos[i+1]=(p.pos[i+1]-c[1])*k*ws;pos[i+2]=-(p.pos[i+2]-c[2])*k*ws}
+   wheels.push({c:[-c[0]*kx,c[1]*k*ws,-(c[2]-zm)*k],r:(p.r||.3)*k*ws,front:-(c[2]-zm)<0,pos,col:p.col});continue}
+  const dst0=p.name==='spoiler'?spoiler:body;
+  for(let i=0;i<p.pos.length;i+=3){const dst=p.kind&&p.kind[i/3]===4?tail:dst0,q=tf(p.pos[i],p.pos[i+1],p.pos[i+2]);dst.pos.push(q[0],q[1],q[2]);
    let r=p.col[i],g=p.col[i+1],b=p.col[i+2];const[h,s,v]=hsv(r,g,b);
-   if(tint&&isGlass(r,g,b)){const f=lum(r,g,b)/.92;r=.1*f;g=.13*f;b=.19*f}
-   else if(pc&&s>.4&&v>.5&&hueD(h,hue)<9){const f=lum(r,g,b)/pl;if(panda&&p.pos[i+1]<pandaY){r=.11*f;g=.11*f;b=.12*f}else{r=Math.min(1,pc.r*f);g=Math.min(1,pc.g*f);b=Math.min(1,pc.b*f)}}
+   const kd=p.kind?p.kind[i/3]:-1;
+   if(kd===3){r=1;g=.96;b=.84}else if(kd===4){r=.86;g=.06;b=.07}
+   else if(tint&&glassAt(p,i)){const f=jd?1:lum(r,g,b)/.92;r=.1*f;g=.13*f;b=.19*f}
+   else if(pc&&isPaint(p,i,h,s,v)){const f=lum(r,g,b)/pl;if(panda&&p.pos[i+1]<pandaY){r=.11*f;g=.11*f;b=.12*f}else{r=Math.min(1,pc.r*f);g=Math.min(1,pc.g*f);b=Math.min(1,pc.b*f)}}
    else if(cfg.trim&&s<.25&&v>.3&&v<.62){const f=v/.45;r=.16*f;g=.16*f;b=.18*f}
    dst.col.push(r,g,b)}}
  // dimensions finales
@@ -103,7 +114,7 @@ function kBody(name,cfg){
   const c=body.col;if(c[i]<.2&&c[i+2]<.25&&c[i+2]>c[i]&&P[i+1]>belt*ky){zc=Math.min(zc,P[i+2]);zr=Math.max(zr,P[i+2])}}
  if(zc>1e8){zc=bz0+Lm*.36;zr=bz0+Lm*.75}
  const fw=wheels.filter(w=>w.front),rw=wheels.filter(w=>!w.front),wb=fw.length&&rw.length?Math.abs(rw[0].c[2]-fw[0].c[2]):Lm*.6;
- return{body,spoiler,wheels,D:{W:bx1-bx0,L:Lm,H:by1,z0:bz0,z1:bz1,clr:by0,roofY:by1,belt:belt*ky,hood,deck,zc,zr,wb,wr:wheels.length?wheels[0].r:.32,fz:fw.length?fw[0].c[2]:bz0+Lm*.2,rz:rw.length?rw[0].c[2]:bz1-Lm*.2}}}
+ return{body,spoiler,tail,wheels,jd,D:{W:bx1-bx0,L:Lm,H:by1,z0:bz0,z1:bz1,clr:by0,roofY:by1,belt:belt*ky,hood,deck,zc,zr,wb,wr:wheels.length?wheels[0].r:.32,fz:fw.length?fw[0].c[2]:bz0+Lm*.2,rz:rw.length?rw[0].c[2]:bz1-Lm*.2}}}
 function geoFrom(pos,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g}
 /* contour noir : coque gonflée le long des normales lissées */
 function inflate(pos,t){const n=pos.length,acc=new Map(),key=i=>Math.round(pos[i]*500)+','+Math.round(pos[i+1]*500)+','+Math.round(pos[i+2]*500),A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3();
@@ -151,7 +162,8 @@ function buildCar(id,o,opt){
  const bg=geoFrom(kb.body.pos,kb.body.col);body.add(new THREE.Mesh(bg,TOON));const outl=new THREE.Mesh(inflate(kb.body.pos,.022),OUT);body.add(outl);
  if(wt==='kenney'&&kb.spoiler.pos.length){body.add(new THREE.Mesh(geoFrom(kb.spoiler.pos,kb.spoiler.col),TOON),new THREE.Mesh(inflate(kb.spoiler.pos,.02),OUT))}
  const K=mkK(),wo=kits(K,c,o,D,col);
- for(const sx of[-1,1])lit(K.t,BOX(D.W*.2,.07,.02),0xd81e2a,sx*D.W*.3,D.deck-.13,D.z1+.006);
+ if(!kb.jd)for(const sx of[-1,1])lit(K.t,BOX(D.W*.2,.07,.02),0xd81e2a,sx*D.W*.3,D.deck-.13,D.z1+.006);
+ if(kb.tail.pos.length)K.t.push(geoFrom(kb.tail.pos,kb.tail.col));
  const G_=geos(K);if(G_.b)body.add(new THREE.Mesh(G_.b,TOON));if(G_.o)body.add(new THREE.Mesh(G_.o,OUT));
  const brakeM=new THREE.MeshBasicMaterial({vertexColors:true});brakeM.color.setScalar(.5);if(G_.t)body.add(new THREE.Mesh(G_.t,brakeM));
  const o_={g,body,outl,brakeM,wheels:[],fw:[],w:D.W+wo*2,l:D.L,D,id,c,glassM:{opacity:1}};

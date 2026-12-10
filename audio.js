@@ -1453,6 +1453,7 @@ var AU = (function () {
       DEST = N.sfx;
     },
     isReady() { return !!ctx && ctx.state === 'running'; },
+    _ctx() { return ctx; }, _bus() { return N; },   // utilisés par sound.js (échantillons enregistrés)
     // Debug helper: AU._demo('crash'), AU._demo('race'), AU._demo('engine'), AU._demo() lists names.
     _demo(name, opt) {
       api.init(); if (!ctx) return;

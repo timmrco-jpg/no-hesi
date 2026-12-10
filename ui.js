@@ -33,14 +33,14 @@ function endRun(){
  requestAnimationFrame(step)}
 
 /* ---------- Navigation ---------- */
-const MUS={menu:'menu',garage:'garage',cases:'garage',missions:'menu',results:'results'};
-function show(id){G.screen=id;$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id));$('#top').hidden=!id;
- document.body.classList.toggle('nav',!!id&&id!=='results');$$('#nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+const MUS={menu:'menu',garage:'menu',cases:'menu',missions:'menu',results:'menu'};  // une seule musique dans tous les menus
+function show(id){G.screen=id;$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id));$('#top').hidden=!id;$('#bBack').hidden=!id||id==='menu'||id==='results';
+ document.body.classList.toggle('nav',id==='menu');document.body.classList.toggle('gd',id==='garage'&&!!G.tab);$$('#nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
  if(id){refreshTop();AU.music(MUS[id]||'menu')}}
 function toMenuMode(){G.mode='menu';R=null;resetRoad();setAmb('nuit');setCar(S.sel);setView(0,true);$('#hud').hidden=true;$('#pause').hidden=true;G.paused=false}
 function go(id){if(G.screen===id&&id!=='menu')return;if(G.mode!=='menu')toMenuMode();else if(G.screen==='garage'&&id!=='garage')setCar(S.sel);
  show(id);setStage(id==='garage'?'garage':'road');
- if(id==='garage'){G.gsel=S.sel;G.tab='cars';showGarageCar(G.gsel);orbPreset('cars');renderGarage()}if(id==='cases')renderCases();if(id==='missions'){ensureMissions();renderMissions()}}
+ if(id==='garage'){G.gsel=S.sel;G.tab=null;showGarageCar(G.gsel);orbPreset('cars');renderGarage()}if(id==='cases')renderCases();if(id==='missions'){ensureMissions();renderMissions()}}
 function refreshTop(){
  $('#tLv').textContent=S.lvl;$('#tXp').style.width=clamp(S.xp/need(S.lvl),0,1)*100+'%';$('#tCr').textContent=fmt(S.cr);
  const nc=S.cases.street+S.cases.sport+S.cases.legend;$('#nCases').textContent=nc||'';$('#nCases2').textContent=nc||'';
@@ -53,8 +53,8 @@ function refreshTop(){
 const ICO={cars:'<path d="M3 15v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="15.5" r="2"/><circle cx="16.5" cy="15.5" r="2"/>',
  engine:'<path d="M4 9h3l2-2h6v3h2l2-2h1v9h-1l-2-2h-2v3H8l-2-2H4z"/>',turbo:'<circle cx="12" cy="12" r="8"/><path d="M12 12c0-3 3-4 5-2M12 12c3 0 4 3 2 5M12 12c0 3-3 4-5 2M12 12c-3 0-4-3-2-5"/>',
  chassis:'<path d="M4 18h16M6 18v-5l3-6h6l3 6v5"/><path d="M9 13h6"/>',body:'<path d="M3 16h18M5 16l2-6h10l2 6M8 10V7h8v3"/>',paint:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'};
-const TABS=[['cars','Voitures'],['engine','Moteur'],['turbo','Turbo'],['chassis','Châssis'],['body','Kits'],['paint','Peinture']];
-$('#gTabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg>${n}</button>`).join('');
+const TABS=[['engine','Moteur'],['turbo','Turbo'],['chassis','Châssis'],['body','Kits'],['paint','Peinture']],TABN=Object.fromEntries(TABS);
+$('#gTabs').innerHTML=TABS.map(([k,n])=>`<button class="btn" data-t="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg>${n}</button>`).join('');
 function pay(n){if(S.cr<n){toast('Pas assez de crédits',`Il manque ${fmt(n-S.cr)} crédits.`);AU.sfx('error');return false}S.cr-=n;AU.sfx('buy');return true}
 function garageChanged(rebuild){save();if(rebuild)showGarageCar(G.gsel);renderGarage();refreshTop()}
 function gstat(n,v,a,b,t,ghost){const w=clamp((v-a)/(b-a),.03,1)*100,g=ghost!=null?clamp((ghost-a)/(b-a),.03,1)*100:0;
@@ -65,11 +65,14 @@ function renderStats(pf,ghost){
 function nextPf(id,o,f){const o2=JSON.parse(JSON.stringify(o));f(o2);return perf(id,o2)}
 function renderGarage(){
  const id=G.gsel,c=byId[id],own=!!S.cars[id],o=cs(id),pf=perf(id,o),tab=G.tab;
- $$('#gTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ $$('#gTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));document.body.classList.toggle('gd',!!tab);
  $('#gRar').className='rar r'+c.r;$('#gRar').textContent=RAR[c.r].n;$('#gName').textContent=c.n;$('#gStars').innerHTML=own?'★'.repeat(o.st)+'<i>'+'★'.repeat(5-o.st)+'</i>':'';
- renderStats(pf);
+ $('#gCount').textContent=(CARS.indexOf(c)+1)+' / '+CARS.length;
+ $('#gInfo').textContent=own?`${c.awd?'4 roues motrices':'Propulsion'} · ${ENG[o.eng||c.eng].n}`:`Pas encore à toi · elle sort des caisses`;
+ const tk=$('#gTake');tk.disabled=own&&S.sel===id;tk.className='btn '+(own?'p':'');tk.textContent=!own?'Trouver en caisse':S.sel===id?'Au volant':'Prendre le volant';
+ renderStats(pf);$('#gDrawer').hidden=!tab;if(!tab)return;$('#gDT').textContent=TABN[tab];
  let h='';
- if(tab!=='cars'&&!own)h+=`<p class="lockmsg">Gagne cette voiture dans une caisse (${RAR[c.r].n.toLowerCase()}) pour la préparer.</p>`;
+ if(!own)h+=`<p class="lockmsg">Gagne cette voiture dans une caisse (${RAR[c.r].n.toLowerCase()}) pour la préparer.</p>`;
  else if(tab==='cars'){h+=`<div class="gact">${own?(S.sel===id?'<button class="btn" disabled>Au volant</button>':'<button class="btn p" data-a="take">Prendre le volant</button>'):`<span class="mu">Pas encore à toi : elle sort des caisses.</span>`}<span class="mu" style="margin-left:auto;font-size:12px">${c.awd?'4 roues motrices':'Propulsion'} · ${ENG[o.eng||c.eng].n}</span></div>`+
    `<div class="grid">${CARS.map(k=>{const ow=S.cars[k.id];return`<button class="cc r${k.r}${ow?'':' lock'}${k.id===id?' sel':''}${k.id===S.sel?' cur':''}" data-c="${k.id}"><img src="${TH[k.id]||''}" alt="">${k.n}<small>${ow?'★'.repeat(ow.st):''}</small></button>`}).join('')}</div>`}
  else if(tab==='engine'){const e=pf.eng;
@@ -91,7 +94,14 @@ function renderGarage(){
  else if(tab==='paint'){h+=c.noPaint?`<p class="note">Livrée d'origine : cette voiture garde ses couleurs.</p>`:`<h4>Carrosserie</h4><div class="sws">${[-1,...PAINTS.keys()].map(i=>`<button class="sw${i===o.paint?' on':''}" data-p="${i}" aria-label="Peinture ${i+2}" style="background:${hex(i<0?c.col:PAINTS[i])}"></button>`).join('')}</div>`;
   h+=`<h4>Jantes</h4><div class="sws">${[-1,...RIMC.keys()].map(i=>`<button class="sw${i===o.rimc?' on':''}" data-rc="${i}" aria-label="Jantes ${i+2}" style="background:${hex(i<0?(c.rim||RIMC[0]):RIMC[i])}"></button>`).join('')}</div>`}
  const sc=$('#gBody').scrollTop;$('#gBody').innerHTML=h;$('#gBody').scrollTop=sc}
-$('#gTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||b.dataset.t===G.tab)return;AU.sfx('tab');G.tab=b.dataset.t;orbPreset(G.tab);$('#gBody').scrollTop=0;renderGarage()};
+function setTab(t){G.tab=t;AU.sfx(t?'tab':'back');orbPreset(t||'cars');$('#gBody').scrollTop=0;renderGarage()}
+$('#gTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setTab(b.dataset.t===G.tab?null:b.dataset.t)};
+$('#gClose').onclick=()=>setTab(null);
+function stepCar(d){const i=CARS.findIndex(c=>c.id===G.gsel),n=CARS[(i+d+CARS.length)%CARS.length];AU.sfx('click');G.gsel=n.id;showGarageCar(n.id);renderGarage()}
+$('#gPrev').onclick=()=>stepCar(-1);$('#gNext').onclick=()=>stepCar(1);
+$('#gTake').onclick=()=>{const id=G.gsel;if(!S.cars[id]){go('cases');return}if(S.sel!==id){S.sel=id;garageChanged();AU.sfx('equip')}};
+$('#bBack').onclick=()=>go('menu');
+addEventListener('keydown',e=>{if(G.screen!=='garage'||G.mode==='run'||!$('#open').hidden||!$('#settings').hidden||e.repeat)return;if(e.key==='ArrowLeft')stepCar(-1);else if(e.key==='ArrowRight')stepCar(1)});
 $('#gBody').onclick=e=>{const t=e.target.closest('button');if(!t)return;const id=G.gsel,c=byId[id],o=S.cars[id];
  if(t.dataset.c){if(t.dataset.c===G.gsel)return;AU.sfx('click');G.gsel=t.dataset.c;showGarageCar(G.gsel);renderGarage();return}
  if(!o)return;
@@ -124,7 +134,7 @@ function openCase(cid){
  const base=c_.odds.findIndex(o=>o>0),f=win.r,seq=[base,base+Math.floor((f-base)/2),f];
  Object.assign(OP,{phase:'tap',cs:c_,win,res,taps:0,seq,prevStage:G.stage});
  $('#open').hidden=false;$('#open').classList.remove('rv');$('#crateBox').hidden=false;$('#reveal').hidden=true;$('#oTitle').textContent=c_.n;
- const cr=$('#crate');cr.className='crate3 c-'+cid;cr.style.setProperty('--gc','transparent');$('#oHint').textContent='Tape 3 fois sur la caisse';AU.music('none');
+ const cr=$('#crate');cr.className='crate3 c-'+cid;cr.style.setProperty('--gc','transparent');$('#oHint').textContent='Tape 3 fois sur la caisse';
 }
 function tapCrate(){if(OP.phase!=='tap')return;OP.taps++;const n=OP.taps,tier=OP.seq[n-1],prev=n>1?OP.seq[n-2]:-1,cr=$('#crate');
  cr.classList.remove('hit');void cr.offsetWidth;cr.classList.add('hit','k'+n);cr.style.setProperty('--gc',RARC[tier]);
@@ -144,7 +154,7 @@ function closeOpen(silent){document.body.classList.remove('rvl');if($('#open').h
 $('#caseList').onclick=e=>{const b=e.target.closest('[data-open]');if(b&&!b.disabled)openCase(b.dataset.open)};
 $('#crate').onclick=tapCrate;$('#oSkip').onclick=()=>{while(OP.phase==='tap')tapCrate()};
 $('#rvClose').onclick=()=>closeOpen();$('#rvAgain').onclick=()=>{closeOpen(true);openCase(OP.cs.id)};
-$('#rvEquip').onclick=()=>{S.sel=OP.win.id;save();const w=OP.win.id;closeOpen(true);AU.sfx('equip');if(G.mode!=='menu')toMenuMode();show('garage');setStage('garage');G.gsel=w;G.tab='cars';showGarageCar(w);orbPreset('cars');renderGarage()};
+$('#rvEquip').onclick=()=>{S.sel=OP.win.id;save();const w=OP.win.id;closeOpen(true);AU.sfx('equip');if(G.mode!=='menu')toMenuMode();show('garage');setStage('garage');G.gsel=w;G.tab=null;showGarageCar(w);orbPreset('cars');renderGarage()};
 
 /* ---------- Missions ---------- */
 function renderMissions(){
@@ -169,7 +179,7 @@ function renderSettings(){const s=S.set,why=GY.blocked();
  <h4>Graphismes</h4><div class="chips"><button class="chip2${s.gfx==='high'?' on':''}" data-s="hi">Haute qualité</button><button class="chip2${s.gfx==='low'?' on':''}" data-s="lo">Économie de batterie</button></div>
  <h4>Mode dev</h4><p class="note">Pour tester les caisses, les voitures et les préparations.</p>
  <div class="chips"><button class="chip2" data-d="cr1">+10 000 cr</button><button class="chip2" data-d="cr2">+100 000 cr</button><button class="chip2" data-d="cases">+5 caisses de chaque</button><button class="chip2" data-d="lvl">+1 niveau</button><button class="chip2" data-d="all">Toutes les voitures</button><button class="chip2 danger" data-d="reset">${OP.rst?'Confirmer la remise à zéro':'Tout remettre à zéro'}</button></div>
- <p class="note">Voitures : Kenney Car Kit (CC0, kenney.nl). Musique et sons générés dans le jeu.</p>`}
+ <h4>Crédits</h4><p class="note">Voitures : AE86 et RX-7 par IvOfficial, 180SX par Grzybek, hatchback par ReppenThe303, R34 par David Sirera (CC-BY 3.0, poly.pizza), modèles retouchés et sans logos ; autres voitures et trafic : Kenney Car Kit (CC0). Sons d'interface : Kenney (CC0). Moteur : boucles de qubodup (CC-BY 3.0) et domasx2 (CC0). Musique générée dans le jeu.</p>`}
 function openSettings(){renderSettings();$('#settings').hidden=false}
 function closeSettings(){$('#settings').hidden=true;OP.rst=false}
 $('#bSet').onclick=openSettings;$('#setClose').onclick=closeSettings;$('#bPset').onclick=openSettings;
@@ -199,7 +209,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('[data-go]');if(b&&b.dataset.go!=
 $('#bResMenu').onclick=()=>go('menu');$('#bResCases').onclick=()=>go('cases');$('#bResGarage').onclick=()=>go('garage');
 $('#bMute').onclick=()=>{S.set.mute=!S.set.mute;AU.init();AU.mute(S.set.mute);save();refreshTop()};
 /* son des boutons : un clic par défaut, sauf ceux qui jouent leur propre son */
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('#gBody,#gTabs,#nav,#setBody,#touch')||b.id==='crate')return;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('#gBody,#gTabs,#nav,#setBody,#touch,#garage')||b.id==='crate')return;
  AU.sfx(b.id==='bPlay'||b.id==='bAgain'?'go':b.id==='setClose'||b.id==='rvClose'||b.id==='bResMenu'?'back':'click')},true);
 document.addEventListener('pointerover',e=>{const b=e.target.closest&&e.target.closest('.btn,#nav button,.cc');if(b&&e.pointerType==='mouse'&&b!==G.hov){G.hov=b;AU.sfx('hover')}});
 
@@ -212,5 +222,5 @@ function thumbs(){try{const r=new THREE.WebGLRenderer({antialias:true,alpha:true
  r.dispose();r.forceContextLoss&&r.forceContextLoss()}catch(e){console.warn(e)}}
 if(S.set.touch)document.body.classList.add('touch');
 loadAssets(p=>{$('#loadBar').style.width=Math.round(p*100)+'%'}).then(()=>{
- buildTrafficModels();thumbs();ensureMissions();resize();vols();AU.mute(!!S.set.mute);setAmb('nuit');resetRoad();setCar(S.sel);setView(0,true);show('menu');setStage('road');
+ buildTrafficModels();ensureMissions();resize();vols();AU.mute(!!S.set.mute);setAmb('nuit');resetRoad();setCar(S.sel);setView(0,true);show('menu');setStage('road');
  $('#load').hidden=true;requestAnimationFrame(frame)}).catch(e=>{$('#loadTxt').textContent='Impossible de charger les voitures ('+e.message+'). Recharge la page.';console.error(e)});

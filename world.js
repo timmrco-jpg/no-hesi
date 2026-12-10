@@ -1,15 +1,15 @@
 /* No Hesi : rendu, route, nuit, garage 3D, trafic */
-const REN=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,alpha:true,powerPreference:'high-performance'});
+const REN=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,alpha:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});
 REN.setClearColor(0,0);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xffcf9a,35,330);
-const cam=new THREE.PerspectiveCamera(62,1,.05,2200);
+const cam=new THREE.PerspectiveCamera(62,1,.1,2000);
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(-.6,1,.35);scene.add(sun);
-const pSpot=new THREE.SpotLight(0xfff1d0,0,95,.42,.55,1.1);const pSpotT=new THREE.Object3D();
+const pSpot=new THREE.SpotLight(0xffe6c0,0,80,.5,.85,1.6);const pSpotT=new THREE.Object3D();
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),V2=new THREE.Vector3(),SC=new THREE.Vector3();
 function glowTex(w,h,stops){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);stops.forEach(([o,s])=>g.addColorStop(o,s));x.fillStyle=g;x.fillRect(0,0,w,h);return new THREE.CanvasTexture(c)}
 const GLOW=glowTex(64,64,[[0,'rgba(255,255,255,1)'],[.25,'rgba(255,255,255,.7)'],[1,'rgba(255,255,255,0)']]);
-const POOLM=new THREE.MeshBasicMaterial({map:glowTex(64,64,[[0,'rgba(255,240,200,.9)'],[.5,'rgba(255,230,180,.35)'],[1,'rgba(255,230,180,0)']]),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,color:0xffe9b8,opacity:.55});
+const POOLM=new THREE.MeshBasicMaterial({map:glowTex(64,64,[[0,'rgba(255,240,200,.9)'],[.5,'rgba(255,230,180,.35)'],[1,'rgba(255,230,180,0)']]),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,color:0xffe9b8,opacity:.28});
 const POOLG=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 
 let NIGHT=false;
@@ -40,8 +40,8 @@ const roadCan=document.createElement('canvas');roadCan.width=512;roadCan.height=
  x.fillStyle='#f4f4f0';for(const ex of[1.6,16])x.fillRect(ex*pm-2.5,0,5,1024);
  for(const k of[1,2,3]){const lx=(1.6+3.6*k)*pm;x.fillRect(lx-2.5,0,5,6*py);x.fillRect(lx-2.5,12*py,5,6*py)}}
 const roadTex=new THREE.CanvasTexture(roadCan);roadTex.wrapT=THREE.RepeatWrapping;roadTex.anisotropy=REN.capabilities.getMaxAnisotropy();
-const roadM=new THREE.MeshToonMaterial({map:roadTex,gradientMap:gmap});
-const grassM=new THREE.MeshToonMaterial({color:0x9fb455,gradientMap:gmap});
+const roadM=new THREE.MeshLambertMaterial({map:roadTex});
+const grassM=new THREE.MeshLambertMaterial({color:0x9fb455});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000).rotateX(-Math.PI/2),grassM);ground.position.y=-.03;scene.add(ground);
 const lampM=new THREE.MeshBasicMaterial({color:0xfff0c0});
 const signCan=document.createElement('canvas');signCan.width=512;signCan.height=176;
@@ -59,7 +59,7 @@ function stripQuads(P,C,s0,s1,d,y0,y1,col){C3.set(col);const r=C3.r,g=C3.g,b=C3.
 function railK(K,s0,s1,sx){const P=[],C=[],d=sx*8.95;for(const dd of[d-.06,d+.06])stripQuads(P,C,s0,s1,dd,.48,.76,0xd3d6dc);
  const T={},U={};for(let s=s0;s<s1-.01;s+=PATH.ds){roadPos(s,d-.06,T);const a={x:T.x,z:T.z};roadPos(s,d+.06,T);const b={x:T.x,z:T.z};roadPos(s+PATH.ds,d-.06,U);const c={x:U.x,z:U.z};roadPos(s+PATH.ds,d+.06,U);
   P.push(a.x,.76,a.z,U.x,.76,U.z,c.x,.76,c.z,a.x,.76,a.z,b.x,.76,b.z,U.x,.76,U.z);for(let i=0;i<6;i++)C.push(.86,.87,.89)}
- const g=rawGeo(P,C);K.b.push(g);K.o.push(inflate(new Float32Array(P),.03))}
+ K.b.push(rawGeo(P,C))}
 function buildChunk(ci){
  const s0=ci*CHL,s1=s0+CHL;pathEnsure(s1+10);const grp=new THREE.Group(),K=mkK(),T={};
  // revêtement
@@ -104,10 +104,10 @@ for(let i=0;i<NT;i++){const g=new THREE.Group(),t={g,on:false,b:new THREE.Mesh(E
  g.visible=false;scene.add(g);TP.push(t)}
 const GLOWN=NT*4+4,glowPos=new Float32Array(GLOWN*3),glowCol=new Float32Array(GLOWN*3);
 const glowGeo=new THREE.BufferGeometry();glowGeo.setAttribute('position',new THREE.BufferAttribute(glowPos,3));glowGeo.setAttribute('color',new THREE.BufferAttribute(glowCol,3));
-const GLOWP=new THREE.Points(glowGeo,new THREE.PointsMaterial({size:1.5,map:GLOW,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));GLOWP.frustumCulled=false;GLOWP.visible=false;scene.add(GLOWP);
+const GLOWP=new THREE.Points(glowGeo,new THREE.PointsMaterial({size:.62,map:GLOW,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.85}));GLOWP.frustumCulled=false;GLOWP.visible=false;scene.add(GLOWP);
 function updGlow(){if(!NIGHT)return;let n=0;const put=(x,y,z,r,g,b)=>{glowPos[n*3]=x;glowPos[n*3+1]=y;glowPos[n*3+2]=z;glowCol[n*3]=r;glowCol[n*3+1]=g;glowCol[n*3+2]=b;n++};
- for(const t of TP){if(!t.on){for(let k=0;k<4;k++)put(0,-50,0,0,0,0);continue}const v=t.v_;for(const sx of[-1,1]){t.g.localToWorld(V.set(sx*v.hl[0],v.hl[1],v.hl[2]));put(V.x,V.y,V.z,1,.9,.65);t.g.localToWorld(V.set(sx*v.tl[0],v.tl[1],v.tl[2]));put(V.x,V.y,V.z,1,.12,.1)}}
- if(PC&&PC.D){const D=PC.D,b=G.braking?1:.55;for(const sx of[-1,1]){PC.body.localToWorld(V.set(sx*D.W*.32,D.hood-.12,D.z0-.08));put(V.x,V.y,V.z,1,.9,.65);PC.body.localToWorld(V.set(sx*D.W*.3,D.deck-.13,D.z1+.08));put(V.x,V.y,V.z,b,.1*b,.08*b)}}
+ for(const t of TP){if(!t.on){for(let k=0;k<4;k++)put(0,-50,0,0,0,0);continue}const v=t.v_;for(const sx of[-1,1]){t.g.localToWorld(V.set(sx*v.hl[0],v.hl[1],v.hl[2]));put(V.x,V.y,V.z,1,.9,.65);t.g.localToWorld(V.set(sx*v.tl[0],v.tl[1],v.tl[2]));put(V.x,V.y,V.z,.75,.06,.05)}}
+ if(PC&&PC.D){const D=PC.D,b=G.braking?.95:.4;for(const sx of[-1,1]){PC.body.localToWorld(V.set(sx*D.W*.32,D.hood-.12,D.z0-.08));put(V.x,V.y,V.z,1,.9,.65);PC.body.localToWorld(V.set(sx*D.W*.3,D.deck-.13,D.z1+.08));put(V.x,V.y,V.z,b,.1*b,.08*b)}}
  while(n<GLOWN)put(0,-50,0,0,0,0);glowGeo.attributes.position.needsUpdate=true;glowGeo.attributes.color.needsUpdate=true}
 function clearTraffic(){for(const t of TP){t.on=false;t.g.visible=false}}
 function laneFree(nl,t){const ld=LANES[nl];for(const u of TP){if(!u.on||u===t)continue;if((u.lane===nl||Math.abs(u.d-ld)<2.2)&&Math.abs(u.s-t.s)<(u.len+t.len)/2+10)return false}
@@ -161,7 +161,7 @@ const AMB={
 };
 function setAmb(k){const a=AMB[k],ds=document.documentElement.style;ds.setProperty('--top',a.top);ds.setProperty('--bot',a.bot);scene.fog.color.setHex(a.fog);hemi.color.setHex(a.hs);hemi.groundColor.setHex(a.hg);hemi.intensity=a.hi;
  sun.color.setHex(a.dc);sun.intensity=a.di;grassM.color.setHex(a.gr);mtnM.color.setHex(a.mt);sunM.color.setHex(a.sun);lampM.color.setHex(a.lamp);
- NIGHT=!!a.night;pSpot.intensity=NIGHT?2.4:0;setPoolsVisible(NIGHT);GLOWP.visible=NIGHT;for(const t of TP)t.pool.visible=NIGHT;if(PC&&PC.pool)PC.pool.visible=NIGHT}
+ NIGHT=!!a.night;pSpot.intensity=NIGHT?1.7:0;setPoolsVisible(NIGHT);GLOWP.visible=NIGHT;for(const t of TP)t.pool.visible=false;if(PC&&PC.pool)PC.pool.visible=false}
 /* ---------- Garage 3D ---------- */
 const gscene=new THREE.Scene();gscene.background=new THREE.Color(0x120f1a);gscene.fog=new THREE.Fog(0x120f1a,14,34);
 gscene.add(new THREE.HemisphereLight(0xe8e0ff,0x2a2236,.75));
